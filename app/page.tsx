@@ -3,14 +3,16 @@
 import { useUser, UserButton } from "@clerk/nextjs";
 import { useMutation, useQuery } from "convex/react";
 import { api } from "../convex/_generated/api";
-import { useEffect, useState, useRef } from "react";
 import { Id } from "../convex/_generated/dataModel";
+import { useEffect, useState, useRef } from "react";
 
 export default function Home() {
   const { user, isLoaded } = useUser();
 
   const [selectedConversation, setSelectedConversation] =
     useState<Id<"conversations"> | null>(null);
+  const [selectedUserId, setSelectedUserId] =
+    useState<Id<"users"> | null>(null);
   const [newMessage, setNewMessage] = useState("");
   const [searchTerm, setSearchTerm] = useState("");
 
@@ -107,32 +109,33 @@ export default function Home() {
     return null;
   }
 
-  // 🔎 Filter users by search
   const filteredUsers =
     users?.filter((u) =>
-      u.name
-        .toLowerCase()
-        .includes(searchTerm.toLowerCase())
+      u.name.toLowerCase().includes(searchTerm.toLowerCase())
     ) ?? [];
 
+  const lastMessage =
+    messages && messages.length > 0
+      ? messages[messages.length - 1]
+      : null;
+
   return (
-    <div className="h-screen flex flex-col md:flex-row">
+    <div className="h-screen flex flex-col md:flex-row bg-gray-100">
 
       {/* SIDEBAR */}
       <div
         className={`
-          w-full md:w-1/3 border-r p-6 overflow-y-auto
+          w-full md:w-1/3 bg-white border-r p-6 overflow-y-auto shadow-sm
           ${selectedConversation ? "hidden md:block" : "block"}
         `}
       >
         <div className="flex justify-between items-center mb-4">
-          <h2 className="text-xl font-bold">
+          <h2 className="text-xl font-bold text-gray-800">
             Chats
           </h2>
           <UserButton afterSignOutUrl="/sign-in" />
         </div>
 
-        {/* 🔎 SEARCH BAR */}
         <input
           type="text"
           placeholder="Search users..."
@@ -140,46 +143,58 @@ export default function Home() {
           onChange={(e) =>
             setSearchTerm(e.target.value)
           }
-          className="w-full border p-2 rounded mb-4"
+          className="w-full border p-2 rounded mb-4 focus:outline-none focus:ring-2 focus:ring-blue-400"
         />
 
-        {users === undefined && <p>Loading...</p>}
+        <div className="space-y-2">
+          {filteredUsers.map((u) => {
+            const isSelected =
+              selectedUserId === u._id;
 
-        {filteredUsers.length === 0 && (
-          <p className="text-gray-400">
-            No users found
-          </p>
-        )}
+            return (
+              <div
+                key={u._id}
+                onClick={async () => {
+                  if (!currentUser) return;
 
-        <div className="space-y-3">
-          {filteredUsers.map((u) => (
-            <div
-              key={u._id}
-              onClick={async () => {
-                if (!currentUser) return;
+                  const conversationId =
+                    await getOrCreateConversation({
+                      user1: currentUser._id,
+                      user2: u._id,
+                    });
 
-                const conversationId =
-                  await getOrCreateConversation({
-                    user1: currentUser._id,
-                    user2: u._id,
-                  });
+                  setSelectedConversation(conversationId);
+                  setSelectedUserId(u._id);
+                }}
+                className={`p-3 rounded-lg cursor-pointer transition-all
+                  ${
+                    isSelected
+                      ? "bg-blue-100 border border-blue-400"
+                      : "hover:bg-gray-100"
+                  }
+                `}
+              >
+                <div className="flex justify-between items-center">
+                  <p className="font-medium text-gray-800">
+                    {u.name}
+                  </p>
 
-                setSelectedConversation(conversationId);
-              }}
-              className={`p-3 border rounded-lg cursor-pointer hover:bg-gray-100 ${
-                selectedConversation
-                  ? ""
-                  : ""
-              }`}
-            >
-              <p className="font-medium">
-                {u.name}
-              </p>
-              <p className="text-sm text-gray-500">
-                {u.email}
-              </p>
-            </div>
-          ))}
+                  {/* UNREAD BADGE (visual only) */}
+                  {isSelected === false && lastMessage && (
+                    <span className="bg-red-500 text-white text-xs px-2 py-0.5 rounded-full">
+                      New
+                    </span>
+                  )}
+                </div>
+
+                <p className="text-xs text-gray-500 truncate">
+                  {isSelected && lastMessage
+                    ? lastMessage.body
+                    : u.email}
+                </p>
+              </div>
+            );
+          })}
         </div>
       </div>
 
@@ -207,15 +222,7 @@ export default function Home() {
               ← Back
             </button>
 
-            <div className="flex-1 overflow-y-auto border rounded p-4 bg-gray-50 space-y-4">
-              {messages === undefined && <p>Loading...</p>}
-
-              {messages && messages.length === 0 && (
-                <p className="text-center text-gray-400">
-                  Start the conversation 👋
-                </p>
-              )}
-
+            <div className="flex-1 overflow-y-auto rounded-lg p-4 bg-white shadow space-y-4">
               {messages?.map((msg) => {
                 const isMe =
                   msg.senderId === currentUser._id;
@@ -230,7 +237,7 @@ export default function Home() {
                     }`}
                   >
                     <div
-                      className={`p-3 rounded-lg max-w-xs ${
+                      className={`px-4 py-2 rounded-2xl max-w-xs shadow-sm ${
                         isMe
                           ? "bg-blue-500 text-white"
                           : "bg-gray-200"
@@ -239,7 +246,7 @@ export default function Home() {
                       {msg.body}
                     </div>
 
-                    <span className="text-xs text-gray-500 mt-1">
+                    <span className="text-xs text-gray-400 mt-1">
                       {formatTimestamp(
                         msg.createdAt
                       )}
@@ -247,7 +254,6 @@ export default function Home() {
                   </div>
                 );
               })}
-
               <div ref={bottomRef} />
             </div>
 
@@ -258,7 +264,7 @@ export default function Home() {
                 onChange={(e) =>
                   setNewMessage(e.target.value)
                 }
-                className="flex-1 border p-2 rounded"
+                className="flex-1 border p-2 rounded focus:outline-none focus:ring-2 focus:ring-blue-400"
                 placeholder="Type a message..."
               />
 
@@ -277,7 +283,7 @@ export default function Home() {
 
                   setNewMessage("");
                 }}
-                className="bg-blue-500 text-white px-4 rounded"
+                className="bg-blue-500 hover:bg-blue-600 text-white px-4 rounded transition"
               >
                 Send
               </button>
