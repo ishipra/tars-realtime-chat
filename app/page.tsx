@@ -4,12 +4,13 @@ import { useUser, UserButton } from "@clerk/nextjs";
 import { useMutation, useQuery } from "convex/react";
 import { api } from "../convex/_generated/api";
 import { useEffect, useState, useRef } from "react";
+import { Id } from "../convex/_generated/dataModel";
 
 export default function Home() {
   const { user, isLoaded } = useUser();
 
   const [selectedConversation, setSelectedConversation] =
-    useState<string | null>(null);
+    useState<Id<"conversations"> | null>(null);
   const [newMessage, setNewMessage] = useState("");
   const [searchTerm, setSearchTerm] = useState("");
 
