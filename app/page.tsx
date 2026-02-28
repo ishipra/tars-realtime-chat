@@ -187,11 +187,9 @@ export default function Home() {
                   )}
                 </div>
 
-                <p className="text-xs text-gray-500 truncate">
-                  {isSelected && lastMessage
-                    ? lastMessage.body
-                    : u.email}
-                </p>
+               <p className="text-xs text-gray-400">
+                 @{u.name.replace(/\s+/g, "").toLowerCase()}
+               </p>
               </div>
             );
           })}
@@ -283,7 +281,7 @@ export default function Home() {
 
                   setNewMessage("");
                 }}
-                className="bg-blue-500 hover:bg-blue-600 text-white px-4 rounded transition"
+                className="bg-blue-500 hover:bg-pink-600 text-white px-4 rounded transition"
               >
                 Send
               </button>
